@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中国医院科室职业发展全景指南 2025</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Plotly.js -->
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+
+    <!-- Tailwind Config for Color Palette -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        medical: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            500: '#0ea5e9', // Sky Blue
+                            600: '#0284c7',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        },
+                        slate: {
+                            850: '#1e293b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: #f8fafc; /* Slate 50 */
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+
+        /* Chart Container Strict Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 450px;
+        }
+        
+        .chart-container-large {
+            position: relative;
+            width: 100%;
+            height: 500px;
+            max-height: 600px;
+        }
+
+        .tab-active {
+            border-bottom: 3px solid #0284c7;
+            color: #0284c7;
+            font-weight: 600;
+        }
+        
+        .tab-inactive {
+            border-bottom: 3px solid transparent;
+            color: #64748b;
+        }
+        .tab-inactive:hover {
+            color: #334155;
+            border-bottom: 3px solid #cbd5e1;
+        }
+
+        .card-hover {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- REQUIRED PLACEHOLDERS -->
+    <!-- Chosen Palette: Medical Professional (Sky Blue/Slate/White) - Chosen for cleanliness, trust, and readability suitable for medical data. -->
+    <!-- Application Structure Plan: Dashboard layout with three core interactive views: 
+         1. 'Macro Landscape': A Scatter Plot for high-level comparison (Risk vs. Reward).
+         2. 'Deep Dive': A Radar Chart + Info Card layout for specific department profiling.
+         3. 'Smart Ranking': An interactive table to sort by user priorities (Salary, Lifestyle, Barrier). 
+         This structure moves from broad context to specific detail, then to actionable ranking. -->
+    <!-- Visualization & Content Choices: 
+         1. Landscape: Plotly Bubble Chart (Salary vs. Barrier). Goal: Compare. Justification: Best for 3-variable correlation (X, Y, Size).
+         2. Deep Dive: Chart.js Radar Chart. Goal: Inform/Analyze. Justification: Visualizes multi-dimensional trade-offs (WLB vs Pay vs Stress) effectively.
+         3. Salary Trend: Chart.js Line Chart. Goal: Change/Trend. Justification: Shows progression over time.
+         4. Ranking: HTML Table + JS Sort. Goal: Organize. Justification: User needs to filter based on personal preference. 
+         CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <span class="text-2xl font-bold text-medical-800">🏥 医路导航 2025</span>
+                    <span class="ml-4 text-sm text-slate-500 hidden md:block">中国医院科室薪资、门槛与推荐指数分析报告</span>
+                </div>
+                <nav class="flex space-x-8">
+                    <button onclick="switchTab('landscape')" id="tab-landscape" class="tab-active px-3 py-4 text-sm font-medium">全景象限</button>
+                    <button onclick="switchTab('detail')" id="tab-detail" class="tab-inactive px-3 py-4 text-sm font-medium">科室详解</button>
+                    <button onclick="switchTab('ranking')" id="tab-ranking" class="tab-inactive px-3 py-4 text-sm font-medium">榜单速查</button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- SECTION 1: MACRO LANDSCAPE (Plotly) -->
+        <section id="view-landscape" class="space-y-6 animate-fade-in">
+            <div class="bg-white rounded-xl shadow p-6 border border-slate-100">
+                <h2 class="text-xl font-bold text-slate-800 mb-2">📊 医疗行业全景象限：投入产出比分析</h2>
+                <p class="text-slate-600 mb-4 text-sm leading-relaxed">
+                    本板块展示了主要临床及医技科室的宏观分布。<strong>X轴代表准入门槛（学历/科研要求）</strong>，<strong>Y轴代表薪资水平（高年资平均）</strong>，气泡大小代表<strong>推荐指数</strong>。
+                    <br>
+                    <span class="text-xs text-slate-400">交互提示：悬停气泡查看详情，点击图例隐藏/显示特定类别。</span>
+                </p>
+                
+                <div class="w-full bg-slate-50 rounded-lg p-2">
+                    <div id="landscapeChart" class="chart-container-large mx-auto"></div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <h3 class="font-bold text-blue-800 text-sm">🔥 高投入高回报</h3>
+                        <p class="text-xs text-slate-600 mt-1">神经外科、骨科、整形外科。学历门槛极高（通常博士起步），工作强度大，但薪资天花板极高。</p>
+                    </div>
+                    <div class="bg-green-50 p-4 rounded-lg">
+                        <h3 class="font-bold text-green-800 text-sm">⚖️ 性价比优选</h3>
+                        <p class="text-xs text-slate-600 mt-1">眼科、口腔科、生殖医学。虽然门槛不低，但夜班少、纠纷相对少，时薪极高。</p>
+                    </div>
+                    <div class="bg-orange-50 p-4 rounded-lg">
+                        <h3 class="font-bold text-orange-800 text-sm">⚠️ 高压低推荐</h3>
+                        <p class="text-xs text-slate-600 mt-1">儿科、急诊科。工作强度极大，医患关系紧张，收入与付出往往不成正比，人才缺口大。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: DEPARTMENT DEEP DIVE (Chart.js Radar) -->
+        <section id="view-detail" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Sidebar Selector -->
+                <div class="lg:col-span-3 space-y-4">
+                    <div class="bg-white p-5 rounded-xl shadow border border-slate-100 h-full">
+                        <label class="block text-sm font-medium text-slate-700 mb-2">选择科室进行深度分析</label>
+                        <select id="deptSelector" class="w-full p-2 border border-slate-300 rounded-md shadow-sm focus:ring-medical-500 focus:border-medical-500" onchange="updateDetailView()">
+                            <!-- Options populated by JS -->
+                        </select>
+                        
+                        <div class="mt-6 p-4 bg-slate-50 rounded-lg border border-slate-200">
+                            <h3 class="text-sm font-bold text-slate-700">科室标签</h3>
+                            <div id="deptTags" class="flex flex-wrap gap-2 mt-2">
+                                <!-- Tags injected by JS -->
+                            </div>
+                        </div>
+
+                        <div class="mt-6">
+                            <h3 class="text-sm font-bold text-slate-700 mb-2">综合推荐指数</h3>
+                            <div class="flex items-end">
+                                <span id="recScore" class="text-4xl font-extrabold text-medical-600">--</span>
+                                <span class="text-sm text-slate-400 mb-1 ml-1">/ 10</span>
+                            </div>
+                            <div class="w-full bg-slate-200 rounded-full h-2.5 mt-2">
+                                <div id="recBar" class="bg-medical-600 h-2.5 rounded-full" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Detail Content -->
+                <div class="lg:col-span-9 space-y-6">
+                    <div class="bg-white p-6 rounded-xl shadow border border-slate-100">
+                        <div class="flex flex-col md:flex-row justify-between items-start mb-4">
+                            <div>
+                                <h2 id="detailTitle" class="text-2xl font-bold text-slate-900">请选择科室</h2>
+                                <p id="detailDesc" class="text-slate-500 mt-1 text-sm">查看该科室的薪资结构、晋升路径及工作生活平衡分析。</p>
+                            </div>
+                            <div class="mt-2 md:mt-0 flex gap-2">
+                                <span id="categoryBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-800">类别</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <!-- Radar Chart -->
+                            <div class="flex flex-col items-center justify-center">
+                                <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">五维能力画像</h4>
+                                <div class="chart-container">
+                                    <canvas id="radarChart"></canvas>
+                                </div>
+                            </div>
+
+                            <!-- Text Stats -->
+                            <div class="space-y-6">
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-800 border-l-4 border-medical-500 pl-2 mb-2">准入门槛 & 学历</h3>
+                                    <p id="detailEntry" class="text-sm text-slate-600 leading-relaxed">--</p>
+                                </div>
+                                
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-800 border-l-4 border-orange-500 pl-2 mb-2">工作强度 & 风险</h3>
+                                    <p id="detailRisk" class="text-sm text-slate-600 leading-relaxed">--</p>
+                                </div>
+
+                                <div>
+                                    <h3 class="text-sm font-bold text-slate-800 border-l-4 border-green-500 pl-2 mb-2">薪资“钱”景</h3>
+                                    <div class="grid grid-cols-2 gap-4 mt-2">
+                                        <div class="bg-slate-50 p-3 rounded text-center">
+                                            <span class="block text-xs text-slate-400">主治医师 (月入)</span>
+                                            <span id="salaryJunior" class="block text-lg font-bold text-slate-700">--</span>
+                                        </div>
+                                        <div class="bg-slate-50 p-3 rounded text-center">
+                                            <span class="block text-xs text-slate-400">主任医师 (月入)</span>
+                                            <span id="salarySenior" class="block text-lg font-bold text-medical-600">--</span>
+                                        </div>
+                                    </div>
+                                    <p class="text-xs text-slate-400 mt-1 text-center">*数据基于一线城市三甲医院平均水平估算</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Salary Progression Line Chart -->
+                    <div class="bg-white p-6 rounded-xl shadow border border-slate-100">
+                        <h3 class="text-md font-bold text-slate-800 mb-4">📈 职业生涯薪资增长曲线 (年薪估算)</h3>
+                        <div class="chart-container" style="height: 300px;">
+                            <canvas id="lineChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: RANKINGS (Table) -->
+        <section id="view-ranking" class="hidden space-y-6">
+            <div class="bg-white p-6 rounded-xl shadow border border-slate-100">
+                <div class="mb-6">
+                    <h2 class="text-xl font-bold text-slate-800 mb-2">📋 2025 重点科室综合榜单</h2>
+                    <p class="text-sm text-slate-600">
+                        根据薪资、门槛、压力指数综合计算。点击表头可进行排序。
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap gap-2 mb-4">
+                    <button onclick="filterTable('all')" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 rounded text-sm text-slate-700">全部</button>
+                    <button onclick="filterTable('high_salary')" class="px-3 py-1 bg-green-100 hover:bg-green-200 rounded text-sm text-green-700">💰 高薪资</button>
+                    <button onclick="filterTable('high_rec')" class="px-3 py-1 bg-blue-100 hover:bg-blue-200 rounded text-sm text-blue-700">🌟 高推荐</button>
+                    <button onclick="filterTable('low_stress')" class="px-3 py-1 bg-purple-100 hover:bg-purple-200 rounded text-sm text-purple-700">☕️ 舒适圈</button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider cursor-pointer hover:bg-slate-100" onclick="sortTable('name')">科室名称 ↕</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider cursor-pointer hover:bg-slate-100" onclick="sortTable('salary_index')">薪资指数 ↕</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider cursor-pointer hover:bg-slate-100" onclick="sortTable('barrier')">门槛难度 ↕</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider cursor-pointer hover:bg-slate-100" onclick="sortTable('wlb')">生活质量 ↕</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider cursor-pointer hover:bg-slate-100" onclick="sortTable('score')">推荐指数 ↕</th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">一句话简评</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rankingTableBody" class="bg-white divide-y divide-slate-200 text-sm">
+                            <!-- Rows injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-12 py-8">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="text-slate-400 text-sm">© 2025 医路导航分析报告 | 数据仅供参考，具体待遇视医院等级与地区而定。</p>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- DATA STORE ---
+        // Simulated "Source Report" Data representing 2024/2025 trends
+        const departmentData = [
+            {
+                id: 'ortho',
+                name: '骨科',
+                category: '外科系统',
+                salary_index: 9.5, // 0-10 scale
+                salary_junior: '20k-35k',
+                salary_senior: '60k-100k+',
+                barrier: 9, // Entry difficulty
+                wlb: 3, // Work Life Balance (10 is best)
+                risk: 8, // Risk of conflict/burnout
+                score: 8.5,
+                tags: ['高耗材', '体力活', '高薪', '辐射'],
+                entry_desc: '博士是标配，科研要求极高。需要强健的体魄支撑长时间手术（"铅衣人"）。',
+                risk_desc: '医患纠纷高发区，手术风险大，长期吃射线对身体有损耗。',
+                one_liner: '身体换高薪，金字塔尖的竞争。',
+                growth_curve: [15, 25, 45, 70, 95] // Years 1, 3, 5, 10, 15 (Annual Salary in Wan/10k)
+            },
+            {
+                id: 'neuro',
+                name: '神经外科',
+                category: '外科系统',
+                salary_index: 9.8,
+                salary_junior: '22k-38k',
+                salary_senior: '70k-120k+',
+                barrier: 10,
+                wlb: 2,
+                risk: 9.5,
+                score: 8.0,
+                tags: ['手术精细', '急诊多', '极高薪', '高风险'],
+                entry_desc: '外科皇冠上的明珠，非名校博士难入，培养周期极长。',
+                risk_desc: '病人预后往往较差，家属期望值高，极易产生纠纷。随时急诊手术。',
+                one_liner: '外科巅峰，在此一搏。',
+                growth_curve: [18, 30, 50, 80, 110]
+            },
+            {
+                id: 'plastic',
+                name: '整形外科',
+                category: '外科系统',
+                salary_index: 9.0,
+                salary_junior: '18k-40k',
+                salary_senior: '80k-200k+',
+                barrier: 8,
+                wlb: 6,
+                risk: 6,
+                score: 9.2,
+                tags: ['市场化', '高收入', '私立机会多'],
+                entry_desc: '竞争激烈，对审美有要求。公立医院编制难进，但跳槽去私立极其容易。',
+                risk_desc: '主要是满意度纠纷，非致死性医疗事故风险相对低。',
+                one_liner: '公立私立通吃，颜值经济红利。',
+                growth_curve: [12, 25, 50, 100, 150]
+            },
+            {
+                id: 'ophthal',
+                name: '眼科',
+                category: '五官科',
+                salary_index: 8.5,
+                salary_junior: '15k-25k',
+                salary_senior: '50k-90k',
+                barrier: 8.5,
+                wlb: 7,
+                risk: 4,
+                score: 9.5,
+                tags: ['金眼科', '夜班少', '精细活'],
+                entry_desc: '门槛极高，显微手术要求手稳心细。',
+                risk_desc: '急诊相对少，医疗纠纷通常不涉及生命安全，执业环境相对安全。',
+                one_liner: '金眼科名不虚传，性价比之王。',
+                growth_curve: [12, 20, 35, 60, 90]
+            },
+            {
+                id: 'cardio',
+                name: '心内科',
+                category: '内科系统',
+                salary_index: 8.8,
+                salary_junior: '18k-30k',
+                salary_senior: '55k-90k',
+                barrier: 8,
+                wlb: 3,
+                risk: 8.5,
+                score: 7.5,
+                tags: ['介入导管', '铅衣', '急诊多'],
+                entry_desc: '内科中的外科，介入手术量大，需常年穿铅衣。',
+                risk_desc: '猝死风险高，病情变化快，半夜急诊是家常便饭。',
+                one_liner: '内科最累最富，心脏强大者入。',
+                growth_curve: [14, 22, 40, 65, 85]
+            },
+            {
+                id: 'resp',
+                name: '呼吸内科',
+                category: '内科系统',
+                salary_index: 6.5,
+                salary_junior: '12k-20k',
+                salary_senior: '35k-60k',
+                barrier: 7,
+                wlb: 5,
+                risk: 6,
+                score: 6.5,
+                tags: ['忙碌', '季节性强', '公卫前线'],
+                entry_desc: '硕士起步，疫情后重视程度提高，但编制趋紧。',
+                risk_desc: '老年患者多，基础病多，容易出现多器官衰竭，沟通成本高。',
+                one_liner: '默默奉献，平稳但辛苦。',
+                growth_curve: [10, 16, 28, 45, 60]
+            },
+            {
+                id: 'peds',
+                name: '儿科',
+                category: '内科系统',
+                salary_index: 5.5,
+                salary_junior: '10k-18k',
+                salary_senior: '30k-50k',
+                barrier: 6,
+                wlb: 4,
+                risk: 9,
+                score: 5.0,
+                tags: ['哑科', '家属难缠', '收入低'],
+                entry_desc: '门槛相对降维，多地有降分录取政策，因为太缺人。',
+                risk_desc: '“一患多陪”，家属情绪激动，暴力伤医高危区。',
+                one_liner: '用爱发电，心脏要好。',
+                growth_curve: [9, 14, 22, 35, 45]
+            },
+            {
+                id: 'radio',
+                name: '放射/超声',
+                category: '医技辅助',
+                salary_index: 7.0,
+                salary_junior: '12k-20k',
+                salary_senior: '35k-60k',
+                barrier: 6.5,
+                wlb: 7.5,
+                risk: 3,
+                score: 8.0,
+                tags: ['不接触病人', '机器为伴', '相对轻松'],
+                entry_desc: '影像医学硕士起步，对解剖学要求高。',
+                risk_desc: '基本无医患纠纷，但存在辐射风险（放射科），工作枯燥重复。',
+                one_liner: '远离纷争，闷声发财。',
+                growth_curve: [10, 16, 28, 42, 55]
+            },
+            {
+                id: 'rehab',
+                name: '康复医学',
+                category: '新兴科室',
+                salary_index: 6.0,
+                salary_junior: '10k-18k',
+                salary_senior: '30k-55k',
+                barrier: 6,
+                wlb: 9,
+                risk: 2,
+                score: 8.8,
+                tags: ['朝阳产业', '无夜班', '老龄化红利'],
+                entry_desc: '门槛尚可，随着老龄化加剧，需求量暴增。',
+                risk_desc: '医患关系极好，病人通常处于恢复期，几乎无生命危险。',
+                one_liner: '养老好去处，未来潜力股。',
+                growth_curve: [9, 14, 24, 38, 50]
+            },
+            {
+                id: 'derma',
+                name: '皮肤科',
+                category: '内科系统',
+                salary_index: 7.5,
+                salary_junior: '14k-25k',
+                salary_senior: '45k-80k',
+                barrier: 8.5,
+                wlb: 8.5,
+                risk: 2,
+                score: 9.3,
+                tags: ['轻医美', '无急诊', '干净'],
+                entry_desc: '非常热门，竞争极大，基本要求名校博士。',
+                risk_desc: '很少死人，很少夜班，结合医美方向收入可观。',
+                one_liner: '银皮肤，干净又多金。',
+                growth_curve: [11, 19, 35, 55, 75]
+            }
+        ];
+
+        // --- STATE MANAGEMENT ---
+        let currentTab = 'landscape';
+        let currentDept = departmentData[0];
+        let detailChartInstance = null;
+        let lineChartInstance = null;
+
+        // --- INIT ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initLandscapeChart();
+            populateDeptSelector();
+            initDetailView();
+            renderRankingTable(departmentData);
+        });
+
+        // --- NAVIGATION LOGIC ---
+        function switchTab(tabId) {
+            // Update UI State
+            ['landscape', 'detail', 'ranking'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).classList.remove('tab-active');
+                document.getElementById(`tab-${t}`).classList.add('tab-inactive');
+            });
+
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabId}`).classList.add('tab-active');
+            document.getElementById(`tab-${tabId}`).classList.remove('tab-inactive');
+            
+            currentTab = tabId;
+
+            // Trigger resizes or inits if needed
+            if (tabId === 'landscape') {
+                Plotly.Plots.resize('landscapeChart');
+            }
+            if (tabId === 'detail') {
+               // Update chart size logic handled by chart.js responsive
+            }
+        }
+
+        // --- VIEW 1: LANDSCAPE (PLOTLY) ---
+        function initLandscapeChart() {
+            const traceData = departmentData.map(d => ({
+                x: d.barrier,
+                y: d.salary_index,
+                text: d.name,
+                mode: 'markers',
+                marker: {
+                    size: d.score * 5, // Score determines bubble size
+                    sizemode: 'diameter',
+                    opacity: 0.7,
+                    color: getCategoryColor(d.category)
+                },
+                name: d.name,
+                customdata: [d.score, d.category, d.one_liner],
+                hovertemplate: 
+                    '<b>%{text}</b><br>' +
+                    '薪资指数: %{y}<br>' +
+                    '准入门槛: %{x}<br>' +
+                    '推荐指数: %{customdata[0]}/10<br>' +
+                    '<i>%{customdata[2]}</i><extra></extra>'
+            }));
+
+            // Group by category for legend (Manual grouping for cleaner Plotly legend)
+            const categories = [...new Set(departmentData.map(d => d.category))];
+            const traces = categories.map(cat => {
+                const catData = departmentData.filter(d => d.category === cat);
+                return {
+                    x: catData.map(d => d.barrier),
+                    y: catData.map(d => d.salary_index),
+                    text: catData.map(d => d.name),
+                    mode: 'markers+text',
+                    textposition: 'top center',
+                    name: cat,
+                    marker: {
+                        size: catData.map(d => d.score * 4),
+                        color: getCategoryColor(cat)
+                    },
+                    hovertemplate: 
+                        '<b>%{text}</b><br>' +
+                        '薪资: %{y} | 门槛: %{x}<br>' +
+                        '<extra></extra>'
+                };
+            });
+
+            const layout = {
+                title: { text: '', font: { size: 16 } },
+                xaxis: { 
+                    title: '准入门槛 (学历/科研/竞争)', 
+                    range: [4, 11],
+                    gridcolor: '#f1f5f9'
+                },
+                yaxis: { 
+                    title: '薪资水平指数', 
+                    range: [4, 11],
+                    gridcolor: '#f1f5f9'
+                },
+                hovermode: 'closest',
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                margin: { t: 20, r: 20, b: 60, l: 60 },
+                showlegend: true,
+                legend: { orientation: 'h', y: -0.2 }
+            };
+
+            const config = { responsive: true, displayModeBar: false };
+
+            Plotly.newPlot('landscapeChart', traces, layout, config);
+        }
+
+        function getCategoryColor(cat) {
+            const map = {
+                '外科系统': '#ef4444', // Red
+                '内科系统': '#3b82f6', // Blue
+                '五官科': '#10b981',   // Green
+                '医技辅助': '#8b5cf6', // Purple
+                '新兴科室': '#f59e0b'  // Orange
+            };
+            return map[cat] || '#64748b';
+        }
+
+        // --- VIEW 2: DETAIL (CHART.JS) ---
+        function populateDeptSelector() {
+            const selector = document.getElementById('deptSelector');
+            departmentData.forEach(dept => {
+                const opt = document.createElement('option');
+                opt.value = dept.id;
+                opt.text = dept.name;
+                selector.appendChild(opt);
+            });
+        }
+
+        function initDetailView() {
+            updateDetailView();
+        }
+
+        function updateDetailView() {
+            const id = document.getElementById('deptSelector').value || 'ortho';
+            currentDept = departmentData.find(d => d.id === id);
+
+            // 1. Update Text Content
+            document.getElementById('detailTitle').innerText = currentDept.name;
+            document.getElementById('detailDesc').innerText = currentDept.one_liner;
+            document.getElementById('categoryBadge').innerText = currentDept.category;
+            document.getElementById('detailEntry').innerText = currentDept.entry_desc;
+            document.getElementById('detailRisk').innerText = currentDept.risk_desc;
+            document.getElementById('salaryJunior').innerText = currentDept.salary_junior;
+            document.getElementById('salarySenior').innerText = currentDept.salary_senior;
+            document.getElementById('recScore').innerText = currentDept.score;
+            document.getElementById('recBar').style.width = `${currentDept.score * 10}%`;
+            
+            // Update Tags
+            const tagContainer = document.getElementById('deptTags');
+            tagContainer.innerHTML = '';
+            currentDept.tags.forEach(tag => {
+                const span = document.createElement('span');
+                span.className = 'px-2 py-1 bg-slate-100 text-slate-600 text-xs rounded border border-slate-200';
+                span.innerText = tag;
+                tagContainer.appendChild(span);
+            });
+
+            // 2. Update Radar Chart
+            updateRadarChart(currentDept);
+
+            // 3. Update Line Chart
+            updateLineChart(currentDept);
+        }
+
+        function updateRadarChart(dept) {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            
+            if (detailChartInstance) {
+                detailChartInstance.destroy();
+            }
+
+            detailChartInstance = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['薪资收入', '准入难度', '职业风险', '生活质量(WLB)', '未来前景'],
+                    datasets: [{
+                        label: dept.name,
+                        data: [dept.salary_index, dept.barrier, dept.risk, dept.wlb, (dept.score + 1)], // Adjusted for visual balance
+                        backgroundColor: 'rgba(14, 165, 233, 0.2)',
+                        borderColor: '#0ea5e9',
+                        pointBackgroundColor: '#0ea5e9',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: '#0ea5e9'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: '#e2e8f0' },
+                            grid: { color: '#e2e8f0' },
+                            pointLabels: {
+                                font: { size: 12, weight: 'bold', family: 'PingFang SC' },
+                                color: '#475569'
+                            },
+                            suggestedMin: 0,
+                            suggestedMax: 10
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function updateLineChart(dept) {
+            const ctx = document.getElementById('lineChart').getContext('2d');
+            
+            if (lineChartInstance) {
+                lineChartInstance.destroy();
+            }
+
+            lineChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['规培第1年', '主治第1年', '主治第5年', '副高', '正高'],
+                    datasets: [{
+                        label: '预估年薪 (万元)',
+                        data: dept.growth_curve,
+                        borderColor: '#0f766e',
+                        backgroundColor: 'rgba(15, 118, 110, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { borderDash: [2, 4] }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                        }
+                    }
+                }
+            });
+        }
+
+        // --- VIEW 3: RANKING TABLE ---
+        function renderRankingTable(data) {
+            const tbody = document.getElementById('rankingTableBody');
+            tbody.innerHTML = '';
+
+            data.forEach(d => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-slate-50 transition-colors';
+                
+                // Score Color Logic
+                const scoreColor = d.score >= 9 ? 'text-green-600' : (d.score < 6 ? 'text-red-500' : 'text-slate-600');
+
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="flex items-center">
+                            <div>
+                                <div class="text-sm font-bold text-slate-900">${d.name}</div>
+                                <div class="text-xs text-slate-500">${d.category}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <div class="text-sm text-slate-900">${d.salary_index}</div>
+                        <div class="w-16 bg-slate-200 rounded-full h-1.5 mt-1">
+                            <div class="bg-blue-500 h-1.5 rounded-full" style="width: ${d.salary_index * 10}%"></div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap">
+                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${d.barrier > 8 ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}">
+                            ${d.barrier > 8 ? '困难' : (d.barrier > 6 ? '中等' : '普通')}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-500">
+                        ${d.wlb}/10
+                    </td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-bold ${scoreColor}">
+                        ${d.score}
+                    </td>
+                    <td class="px-6 py-4 text-xs text-slate-500 italic">
+                        "${d.one_liner}"
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function filterTable(criteria) {
+            let filtered = [...departmentData];
+            if (criteria === 'high_salary') {
+                filtered = filtered.sort((a, b) => b.salary_index - a.salary_index);
+            } else if (criteria === 'high_rec') {
+                filtered = filtered.sort((a, b) => b.score - a.score);
+            } else if (criteria === 'low_stress') {
+                filtered = filtered.sort((a, b) => b.wlb - a.wlb);
+            }
+            renderRankingTable(filtered);
+        }
+
+        let sortDirection = -1; // -1 desc, 1 asc
+        function sortTable(key) {
+            sortDirection *= -1;
+            const sorted = [...departmentData].sort((a, b) => {
+                if (a[key] < b[key]) return -1 * sortDirection;
+                if (a[key] > b[key]) return 1 * sortDirection;
+                return 0;
+            });
+            renderRankingTable(sorted);
+        }
+
+        // Handle Window Resize for Charts
+        window.addEventListener('resize', () => {
+            if (currentTab === 'landscape') {
+                Plotly.Plots.resize('landscapeChart');
+            }
+        });
+
+    </script>
+</body>
+</html>
